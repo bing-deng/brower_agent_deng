@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Browser Agent</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 18px;
+      color: #00d4ff;
+      text-align: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #333;
+    }
+    .section-label {
+      font-size: 12px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    textarea {
+      width: 100%;
+      height: 100px;
+      background: #16213e;
+      color: #e0e0e0;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 14px;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: #00d4ff; }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #startBtn { background: #00d4ff; color: #1a1a2e; }
+    #stopBtn { background: #ff4757; color: #fff; }
+    #log {
+      flex: 1;
+      background: #0f0f23;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 12px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      padding: 6px;
+      border-radius: 6px;
+    }
+    .status.idle { background: #16213e; color: #888; }
+    .status.running { background: #1b3a4b; color: #00d4ff; }
+    .status.done { background: #1b3a2a; color: #2ed573; }
+    .status.error { background: #3a1b1b; color: #ff4757; }
+  </style>
+</head>
+<body>
+  <h1>AI Browser Agent</h1>
+  <div class="status idle" id="status">Ready</div>
+
+  <div class="section-label">Task</div>
+  <textarea id="taskInput" placeholder="e.g. Go to Hacker News and find top 5 AI articles...">Go to https://news.ycombinator.com and find the top 5 articles related to 'AI'. For each article, extract its title and link.</textarea>
+
+  <div class="btn-row">
+    <button id="startBtn" onclick="handleStart()">Start Agent</button>
+    <button id="stopBtn" onclick="handleStop()" disabled>Stop</button>
+  </div>
+
+  <div class="section-label">Agent Log</div>
+  <div id="log"></div>
+
+  <script>
+    const taskInput = document.getElementById('taskInput');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = 'status ' + cls;
+    }
+
+    function appendLog(text) {
+      logEl.textContent += text;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function handleStart() {
+      const task = taskInput.value.trim();
+      if (!task) return;
+      logEl.textContent = '';
+      setStatus('Agent running...', 'running');
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      window.agent.start(task);
+    }
+
+    function handleStop() {
+      window.agent.stop();
+      setStatus('Stopped', 'idle');
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+
+    window.agent.onLog((text) => {
+      appendLog(text);
+    });
+
+    window.agent.onDone(({ code }) => {
+      if (code === 0) {
+        setStatus('Done', 'done');
+      } else {
+        setStatus(`Exited (code ${code})`, 'error');
+      }
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    });
+  </script>
+</body>
+</html>

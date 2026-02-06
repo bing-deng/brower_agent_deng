@@ -1,0 +1,13 @@
+{
+  "name": "browser-agent-app",
+  "version": "1.0.0",
+  "description": "Electron app with AI browser agent control via CDP",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --enable-logging"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
