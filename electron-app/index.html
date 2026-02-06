@@ -7,30 +7,121 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #1a1a2e;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
       color: #e0e0e0;
       height: 100vh;
       display: flex;
       flex-direction: column;
       padding: 16px;
       gap: 12px;
+      overflow: hidden;
     }
+
     h1 {
       font-size: 18px;
       color: #00d4ff;
       text-align: center;
       padding-bottom: 8px;
       border-bottom: 1px solid #333;
+      text-shadow: 0 0 8px rgba(0, 212, 255, 0.3);
     }
+
     .section-label {
       font-size: 12px;
       color: #888;
       text-transform: uppercase;
       letter-spacing: 1px;
     }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .status-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      flex: 1;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .status-dot.idle { background-color: #666; }
+    .status-dot.running {
+      background-color: #00d4ff;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .status-dot.done { background-color: #2ed573; }
+    .status-dot.error { background-color: #ff4757; }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 212, 255, 0.7); }
+      50% { transform: scale(1.1); box-shadow: 0 0 0 4px rgba(0, 212, 255, 0.3); }
+    }
+
+    .status {
+      font-size: 13px;
+      color: #e0e0e0;
+      flex: 1;
+    }
+
+    .status.idle .status-text { color: #888; }
+    .status.running .status-text { color: #00d4ff; }
+    .status.done .status-text { color: #2ed573; }
+    .status.error .status-text { color: #ff4757; }
+
+    .timer {
+      font-size: 12px;
+      color: #888;
+      min-width: 40px;
+      font-family: "SF Mono", monospace;
+    }
+
+    .pin-btn {
+      background: transparent;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px 8px;
+      transition: color 0.2s;
+    }
+    .pin-btn:hover { color: #00d4ff; }
+    .pin-btn.active { color: #00d4ff; }
+
+    /* Preset dropdown and task section */
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    select#presetSelect {
+      padding: 6px 8px;
+      background: #16213e;
+      color: #e0e0e0;
+      border: 1px solid #333;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      min-width: 140px;
+    }
+
     textarea {
       width: 100%;
-      height: 100px;
+      height: 90px;
       background: #16213e;
       color: #e0e0e0;
       border: 1px solid #333;
@@ -39,9 +130,25 @@
       font-size: 14px;
       resize: vertical;
       outline: none;
+      font-family: inherit;
+      line-height: 1.4;
     }
+
     textarea:focus { border-color: #00d4ff; }
-    .btn-row { display: flex; gap: 8px; }
+
+    .char-counter {
+      font-size: 11px;
+      color: #666;
+      text-align: right;
+      margin-top: 4px;
+      height: 16px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
     button {
       flex: 1;
       padding: 10px;
@@ -50,12 +157,68 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: opacity 0.2s;
+      transition: all 0.2s;
+      outline: none;
     }
-    button:hover { opacity: 0.85; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    #startBtn { background: #00d4ff; color: #1a1a2e; }
-    #stopBtn { background: #ff4757; color: #fff; }
+
+    button:hover:not(:disabled) {
+      opacity: 0.9;
+      transform: translateY(-2px);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #startBtn {
+      background: #00d4ff;
+      color: #1a1a2e;
+    }
+
+    #stopBtn {
+      background: #ff4757;
+      color: #fff;
+    }
+
+    .log-toolbar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      justify-content: flex-end;
+    }
+
+    .small-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      background: #16213e;
+      color: #00d4ff;
+      border: 1px solid #333;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .small-btn:hover {
+      background: #1e2d4a;
+      border-color: #00d4ff;
+    }
+
+    .small-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .scroll-to-bottom-btn {
+      background: #1e3a5f;
+      border-color: #0088ff;
+      color: #0088ff;
+    }
+
     #log {
       flex: 1;
       background: #0f0f23;
@@ -69,79 +232,346 @@
       word-break: break-all;
       line-height: 1.5;
     }
-    .status {
-      text-align: center;
-      font-size: 13px;
-      padding: 6px;
-      border-radius: 6px;
+
+    /* Log line colors */
+    .log-cyan { color: #00d4ff; }
+    .log-blue-action {
+      color: #fff;
+      background: rgba(0, 100, 255, 0.2);
+      padding: 1px 4px;
+      border-radius: 2px;
     }
-    .status.idle { background: #16213e; color: #888; }
-    .status.running { background: #1b3a4b; color: #00d4ff; }
-    .status.done { background: #1b3a2a; color: #2ed573; }
-    .status.error { background: #3a1b1b; color: #ff4757; }
+    .log-orange { color: #ff9500; }
+    .log-red { color: #ff4757; }
+    .log-green-highlight {
+      color: #2ed573;
+      background: rgba(46, 213, 115, 0.1);
+      padding: 2px 4px;
+      border-radius: 2px;
+    }
+    .log-gray { color: #999; }
+
+    .shortcut-hint {
+      font-size: 11px;
+      color: #666;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
-  <h1>AI Browser Agent</h1>
-  <div class="status idle" id="status">Ready</div>
+  <div class="top-row">
+    <h1 style="flex: 1; border: none; padding: 0; margin: 0;">AI Browser Agent</h1>
+    <button class="pin-btn" id="pinBtn" title="Always on Top">📌</button>
+  </div>
 
-  <div class="section-label">Task</div>
+  <div class="status-container status idle" id="status">
+    <div class="status-dot idle" id="statusDot"></div>
+    <div class="status">
+      <div class="status-text" id="statusText">Ready</div>
+    </div>
+    <div class="timer" id="timer"></div>
+  </div>
+
+  <div class="task-header">
+    <div class="section-label">Task</div>
+    <select id="presetSelect" onchange="applyPreset(this.value)">
+      <option value="">📋 Presets...</option>
+      <option value="hn">Hacker News Top 5</option>
+      <option value="google">Google Search</option>
+      <option value="wiki">Wikipedia Search</option>
+      <option value="weather">Weather Forecast</option>
+    </select>
+  </div>
+
   <textarea id="taskInput" placeholder="e.g. Go to Hacker News and find top 5 AI articles...">Go to https://news.ycombinator.com and find the top 5 articles related to 'AI'. For each article, extract its title and link.</textarea>
+  
+  <div class="char-counter" id="charCounter"></div>
 
   <div class="btn-row">
-    <button id="startBtn" onclick="handleStart()">Start Agent</button>
-    <button id="stopBtn" onclick="handleStop()" disabled>Stop</button>
+    <button id="startBtn" onclick="handleStart()">
+      <div>Start Agent</div>
+      <div class="shortcut-hint">⌘↵</div>
+    </button>
+    <button id="stopBtn" onclick="handleStop()" disabled>
+      <div>Stop</div>
+      <div class="shortcut-hint">Esc</div>
+    </button>
   </div>
 
   <div class="section-label">Agent Log</div>
+
+  <div class="log-toolbar">
+    <button class="small-btn scroll-to-bottom-btn" id="scrollBtn" onclick="scrollToBottom()" style="display: none;">↓ Scroll to Bottom</button>
+    <button class="small-btn" id="copyBtn" onclick="copyResult()" disabled style="display: none;">📋 Copy Result</button>
+    <button class="small-btn" id="clearBtn" onclick="clearLog()">🗑️ Clear</button>
+  </div>
+
   <div id="log"></div>
 
   <script>
+    // ==================== DOM Elements ====================
     const taskInput = document.getElementById('taskInput');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
     const logEl = document.getElementById('log');
     const statusEl = document.getElementById('status');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    const timerEl = document.getElementById('timer');
+    const charCounter = document.getElementById('charCounter');
+    const scrollBtn = document.getElementById('scrollBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const pinBtn = document.getElementById('pinBtn');
+    const presetSelect = document.getElementById('presetSelect');
 
+    // ==================== State ====================
+    let isRunning = false;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let autoScrollEnabled = true;
+    let lastResult = '';
+    let isAlwaysOnTop = false;
+
+    // ==================== Presets (Step 8) ====================
+    const PRESETS = {
+      hn: 'Go to https://news.ycombinator.com and find the top 5 articles related to "AI". For each article, extract its title and link.',
+      google: 'Open Google Search and search for "latest AI news". Show me the top 3 results with their titles and URLs.',
+      wiki: 'Go to Wikipedia and search for "Artificial Intelligence". Provide a summary of the main sections.',
+      weather: 'Check the weather forecast for the next 5 days and summarize the forecast for tomorrow.',
+    };
+
+    function applyPreset(key) {
+      if (key && PRESETS[key]) {
+        taskInput.value = PRESETS[key];
+        updateCharCounter();
+        presetSelect.value = ''; // Reset dropdown
+      }
+    }
+
+    // ==================== Character Counter (Step 9) ====================
+    function updateCharCounter() {
+      const count = taskInput.value.length;
+      if (count === 0) {
+        charCounter.textContent = '';
+      } else {
+        charCounter.textContent = `${count} chars`;
+      }
+    }
+
+    taskInput.addEventListener('input', updateCharCounter);
+    updateCharCounter();
+
+    // ==================== Status & Timer (Steps 2 & 4) ====================
     function setStatus(text, cls) {
-      statusEl.textContent = text;
-      statusEl.className = 'status ' + cls;
+      statusText.textContent = text;
+      statusEl.className = 'status-container status ' + cls;
+      statusDot.className = 'status-dot ' + cls;
     }
 
-    function appendLog(text) {
-      logEl.textContent += text;
+    function startTimer() {
+      elapsedSeconds = 0;
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        const minutes = Math.floor(elapsedSeconds / 60);
+        const seconds = elapsedSeconds % 60;
+        timerEl.textContent = `${minutes}:${String(seconds).padStart(2, '0')}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerEl.textContent = '';
+    }
+
+    // ==================== Log Classification (Step 1) ====================
+    function classifyLine(data) {
+      const text = typeof data === 'object' ? data.text : data;
+      const stream = (typeof data === 'object') ? data.stream : 'stdout';
+
+      if (stream === 'stderr') return 'log-orange';
+      if (text.includes('ERROR') || text.includes('Error')) return 'log-red';
+      if (text.includes('=== RESULT ===')) return 'log-green-highlight';
+      if (text.startsWith('[Agent]')) return 'log-cyan';
+      if (text.includes('Action:') || text.includes('Taking action:')) return 'log-blue-action';
+      if (text.includes('System:') || text.includes('system:')) return 'log-gray';
+      return 'log-gray';
+    }
+
+    // ==================== Log Appending (Step 1: Color-coded) ====================
+    function appendLog(data) {
+      const text = typeof data === 'object' ? data.text : data;
+      
+      // Track result block for copy functionality (Step 10)
+      if (text.includes('=== RESULT ===')) {
+        lastResult = text;
+      } else if (lastResult.includes('=== RESULT ===') && isRunning === false) {
+        // Accumulate result lines until agent finishes
+        lastResult += text;
+      }
+
+      // Split by newlines and add spans for each line
+      const lines = text.split('\n');
+      lines.forEach((line, index) => {
+        if (line.trim() !== '') {
+          const span = document.createElement('span');
+          span.textContent = line + '\n';
+          span.className = classifyLine(line);
+          logEl.appendChild(span);
+        } else if (index < lines.length - 1) {
+          // Preserve empty lines
+          logEl.appendChild(document.createTextNode('\n'));
+        }
+      });
+
+      // Auto-scroll if enabled
+      if (autoScrollEnabled) {
+        logEl.scrollTop = logEl.scrollHeight;
+      } else {
+        // Show "scroll to bottom" button if user has scrolled up
+        if (logEl.scrollTop < logEl.scrollHeight - logEl.clientHeight - 50) {
+          scrollBtn.style.display = 'block';
+        }
+      }
+    }
+
+    // ==================== Clear Log (Step 3) ====================
+    function clearLog() {
+      logEl.innerHTML = '';
+      lastResult = '';
+      copyBtn.style.display = 'none';
+      scrollBtn.style.display = 'none';
+    }
+
+    // ==================== Auto-scroll Toggle (Step 6) ====================
+    logEl.addEventListener('scroll', () => {
+      const isAtBottom = logEl.scrollTop >= logEl.scrollHeight - logEl.clientHeight - 10;
+      if (isAtBottom) {
+        autoScrollEnabled = true;
+        scrollBtn.style.display = 'none';
+      } else {
+        autoScrollEnabled = false;
+        if (isRunning) {
+          scrollBtn.style.display = 'block';
+        }
+      }
+    });
+
+    function scrollToBottom() {
+      autoScrollEnabled = true;
       logEl.scrollTop = logEl.scrollHeight;
+      scrollBtn.style.display = 'none';
     }
 
+    // ==================== Copy Result (Step 10) ====================
+    function copyResult() {
+      if (lastResult) {
+        navigator.clipboard.writeText(lastResult).then(() => {
+          const originalText = copyBtn.textContent;
+          copyBtn.textContent = '✓ Copied!';
+          setTimeout(() => {
+            copyBtn.textContent = originalText;
+          }, 2000);
+        }).catch(err => {
+          console.error('Copy failed:', err);
+        });
+      }
+    }
+
+    // ==================== Always on Top (Step 11) ====================
+    function toggleAlwaysOnTop() {
+      isAlwaysOnTop = !isAlwaysOnTop;
+      pinBtn.classList.toggle('active', isAlwaysOnTop);
+      window.agent.toggleAlwaysOnTop();
+    }
+
+    pinBtn.addEventListener('click', toggleAlwaysOnTop);
+
+    // ==================== Agent Control ====================
     function handleStart() {
       const task = taskInput.value.trim();
       if (!task) return;
-      logEl.textContent = '';
+
+      clearLog();
+      isRunning = true;
+      lastResult = '';
+      autoScrollEnabled = true;
+      scrollBtn.style.display = 'none';
+      copyBtn.style.display = 'none';
+
       setStatus('Agent running...', 'running');
+      startTimer();
       startBtn.disabled = true;
       stopBtn.disabled = false;
+      taskInput.disabled = true;
+      presetSelect.disabled = true;
+
       window.agent.start(task);
     }
 
     function handleStop() {
-      window.agent.stop();
+      isRunning = false;
+      stopTimer();
       setStatus('Stopped', 'idle');
       startBtn.disabled = false;
       stopBtn.disabled = true;
+      taskInput.disabled = false;
+      presetSelect.disabled = false;
+      scrollBtn.style.display = 'none';
+      
+      // Immediately update UI state to prevent "dead" appearance
+      statusDot.className = 'status-dot idle';
+      
+      window.agent.stop();
     }
 
-    window.agent.onLog((text) => {
-      appendLog(text);
+    // ==================== Agent Listeners ====================
+    window.agent.onLog((data) => {
+      appendLog(data);
     });
 
     window.agent.onDone(({ code }) => {
+      isRunning = false;
+      stopTimer();
+      
+      // Extract and show copy button if result exists
+      if (lastResult.includes('=== RESULT ===')) {
+        copyBtn.style.display = 'block';
+      }
+
       if (code === 0) {
         setStatus('Done', 'done');
       } else {
         setStatus(`Exited (code ${code})`, 'error');
       }
+
       startBtn.disabled = false;
       stopBtn.disabled = true;
+      taskInput.disabled = false;
+      presetSelect.disabled = false;
+      scrollBtn.style.display = 'none';
+    });
+
+    // ==================== Keyboard Shortcuts (Step 5) ====================
+    document.addEventListener('keydown', (e) => {
+      // Cmd/Ctrl + Enter = Start
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (!startBtn.disabled) {
+          handleStart();
+        }
+      }
+      // Escape = Stop
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!stopBtn.disabled) {
+          handleStop();
+        }
+      }
     });
   </script>
 </body>

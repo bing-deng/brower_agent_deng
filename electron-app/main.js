@@ -53,7 +53,7 @@ function startPython(task) {
   pythonProcess.stderr.on('data', (data) => {
     const text = data.toString();
     console.error('[Python]', text);
-    sendToUI('agent-log', text);
+    sendToUI('agent-log', { text, stream: 'stderr' });
   });
 
   pythonProcess.on('close', (code) => {
@@ -92,6 +92,14 @@ ipcMain.on('stop-agent', () => {
   console.log('[Main] Stopping agent');
   killPython();
   sendToUI('agent-log', 'Agent stopped.\n');
+});
+
+ipcMain.on('toggle-always-on-top', () => {
+  if (mainWindow) {
+    const newState = !mainWindow.isAlwaysOnTop();
+    mainWindow.setAlwaysOnTop(newState);
+    console.log('[Main] Always on top:', newState);
+  }
 });
 
 // ---- App Lifecycle ----
