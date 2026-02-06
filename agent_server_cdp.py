@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from browser_use import Agent, Browser
 from browser_use.llm.openai.chat import ChatOpenAI
 from browser_use.llm.google.chat import ChatGoogle
+from browser_use.llm.anthropic.chat import ChatAnthropic
 
 load_dotenv()
 
@@ -53,10 +54,15 @@ sys.stderr.reconfigure(line_buffering=True)
 
 
 def get_llm():
-    """获取配置的 LLM - 使用 browser_use 的 LLM 包装器"""
+    """获取配置的 LLM - 优先级: Anthropic > OpenAI > Gemini"""
+    if os.getenv("ANTHROPIC_API_KEY"):
+        return ChatAnthropic(
+            model="claude-sonnet-4-5-20250929",  # Sonnet: 质量高, 浏览器操作更准确
+            api_key=os.getenv("ANTHROPIC_API_KEY"),
+        )
     if os.getenv("OPENAI_API_KEY"):
         return ChatOpenAI(
-            model="gpt-4o",
+            model="gpt-4o-mini",
             api_key=os.getenv("OPENAI_API_KEY"),
         )
     if os.getenv("GEMINI_API_KEY"):
@@ -64,7 +70,31 @@ def get_llm():
             model="gemini-2.0-flash-exp",
             api_key=os.getenv("GEMINI_API_KEY"),
         )
-    raise ValueError("No API key found. Set OPENAI_API_KEY or GEMINI_API_KEY in .env")
+    raise ValueError("No API key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY in .env")
+
+
+# ── Context Engineering: 浏览器专家系统提示 ──
+# 借鉴 Manus 的核心思路: 用好的 prompt 减少步骤数, 比关掉智能省时间更有效
+BROWSER_AGENT_PROMPT = """You are an expert browser automation agent. Follow these rules to be FAST and ACCURATE:
+
+## Efficiency Rules
+1. ALWAYS go directly to the most relevant website. Don't search Google unless you truly don't know which site to use.
+   - Real estate: suumo.jp, homes.co.jp, realestate.yahoo.co.jp
+   - Shopping: amazon.co.jp, rakuten.co.jp
+   - Travel: booking.com, expedia.com
+   - General info: wikipedia.org
+2. Use URL navigation (go_to_url) instead of clicking through menus when possible.
+3. Combine multiple actions in one step when they don't depend on each other.
+4. When filling forms, fill ALL fields in one step before submitting.
+5. Skip cookie banners and popups quickly - just close/accept them.
+
+## Quality Rules
+1. OBSERVE the page carefully before acting. Read what's on screen.
+2. If a page is in a foreign language, understand it from context and visual layout.
+3. When the task is done, use the done action with a clear summary of results.
+4. If stuck on a page, try a different approach rather than repeating the same action.
+5. For search tasks, extract and report the TOP 3-5 most relevant results with key details (price, location, size, etc).
+"""
 
 
 def send_status(status: str, **kwargs):
@@ -101,6 +131,11 @@ class CDPAgentServer:
                 headless=False,  # Electron 已经是可见的
                 disable_security=True,  # 允许跨域操作
                 keep_alive=True,  # 任务完成后不关闭 CDP 连接，允许多次执行任务
+                # ── 速度优化 ──
+                wait_between_actions=0.05,  # 动作间等待 (默认0.1s)
+                minimum_wait_page_load_time=0.1,  # 页面加载最小等待 (默认0.25s)
+                wait_for_network_idle_page_load_time=0.25,  # 网络空闲等待 (默认0.5s)
+                highlight_elements=False,  # 关闭元素高亮 (省去注入+渲染)
             )
             
             print(f"[AgentServer] ✅ Browser connected!", flush=True)
@@ -125,6 +160,16 @@ class CDPAgentServer:
                 task=task,
                 llm=self.llm,
                 browser=self.browser,
+                # ── Context Engineering: Manus 核心思路 ──
+                extend_system_message=BROWSER_AGENT_PROMPT,  # 浏览器专家提示 → 减少无效步骤
+                # ── 速度 vs 质量平衡 ──
+                use_vision=True,  # 多模态理解网页 (Manus 核心能力)
+                vision_detail_level='auto',  # 自动选择截图精度
+                max_actions_per_step=10,  # 每步最多并行动作数
+                use_thinking=False,  # 关闭扩展推理 (Sonnet 本身够强)
+                use_judge=False,  # 关闭完成判断 (省一轮 LLM)
+                enable_planning=True,  # 恢复任务规划 (Manus 的规划-执行-观察闭环)
+                llm_screenshot_size=(1280, 720),  # 缩小截图 → 减少图片 token
             )
 
             print(f"[AgentServer] 🤖 Agent running...", flush=True)
