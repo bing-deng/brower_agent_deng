@@ -12,7 +12,9 @@
       "Bash(lsof:*)",
       "Bash(/Users/dengbingbing/Documents/startup-deng/brower_agent_deng/electron-app/node_modules/.bin/electron:*)",
       "Bash(python3:*)",
-      "Bash(AGENT_TASK=\"Go to https://news.ycombinator.com and find the top 5 articles related to AI. For each article, extract its title and link. Return as a numbered list.\" uv run python:*)"
+      "Bash(AGENT_TASK=\"Go to https://news.ycombinator.com and find the top 5 articles related to AI. For each article, extract its title and link. Return as a numbered list.\" uv run python:*)",
+      "Bash(pip show:*)",
+      "Bash(/Users/dengbingbing/Documents/startup-deng/brower_agent_deng/.venv/bin/pip show:*)"
     ]
   }
 }
