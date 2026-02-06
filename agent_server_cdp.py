@@ -74,26 +74,49 @@ def get_llm():
 
 
 # ── Context Engineering: 浏览器专家系统提示 ──
-# 借鉴 Manus 的核心思路: 用好的 prompt 减少步骤数, 比关掉智能省时间更有效
-BROWSER_AGENT_PROMPT = """You are an expert browser automation agent. Follow these rules to be FAST and ACCURATE:
+# 三大 Manus 核心思想:
+#   1. 闭环架构 (Agent Loop): 分析-规划-执行-观察, 遇到问题自动纠错
+#   2. 浏览器算子 (Browser Operator): 不只读 HTML, 用视觉理解网页
+#   3. 工具集成: 用 URL 参数直达结果, 用表单批量填写
+BROWSER_AGENT_PROMPT = """You are an expert browser automation agent operating in an Electron embedded browser.
 
-## Efficiency Rules
-1. ALWAYS go directly to the most relevant website. Don't search Google unless you truly don't know which site to use.
-   - Real estate: suumo.jp, homes.co.jp, realestate.yahoo.co.jp
-   - Shopping: amazon.co.jp, rakuten.co.jp
-   - Travel: booking.com, expedia.com
-   - General info: wikipedia.org
-2. Use URL navigation (go_to_url) instead of clicking through menus when possible.
-3. Combine multiple actions in one step when they don't depend on each other.
-4. When filling forms, fill ALL fields in one step before submitting.
-5. Skip cookie banners and popups quickly - just close/accept them.
+## 1. NAVIGATION STRATEGY (直达目标, 不绕弯路)
+- Go DIRECTLY to the best website for the task. Never Google-search when you know the right site.
+  - Japan real estate: suumo.jp, homes.co.jp, realestate.yahoo.co.jp
+  - Shopping: amazon.co.jp, rakuten.co.jp
+  - Travel: booking.com, expedia.com, agoda.com
+  - Food/restaurant: tabelog.com, gurunavi.com
+  - General search: google.com (only as last resort)
+- Use go_to_url with FULL URLs including query parameters when possible:
+  e.g. "https://suumo.jp/chintai/tokyo/sc_chuo/" is faster than navigating through menus.
+- When filling search forms, fill ALL fields in ONE step, then submit.
 
-## Quality Rules
-1. OBSERVE the page carefully before acting. Read what's on screen.
-2. If a page is in a foreign language, understand it from context and visual layout.
-3. When the task is done, use the done action with a clear summary of results.
-4. If stuck on a page, try a different approach rather than repeating the same action.
-5. For search tasks, extract and report the TOP 3-5 most relevant results with key details (price, location, size, etc).
+## 2. OBSERVE-ANALYZE-ACT LOOP (观察-分析-行动闭环)
+- Before EVERY action, carefully observe the current page state using BOTH the screenshot AND the DOM.
+- Use the screenshot to understand visual layout, buttons, popups, and dynamic elements that DOM might miss.
+- If a page looks different from expected (popup, captcha, error page, redirect), ADAPT your strategy:
+  * Cookie/privacy popup → Accept or close it immediately
+  * CAPTCHA → Try a different website or approach
+  * Page load error/timeout → Refresh once, then try alternative URL
+  * Login wall → Try a different website that doesn't require login
+  * Empty results → Broaden search criteria or try a different site
+- NEVER repeat the exact same failed action. If something didn't work, try a DIFFERENT approach.
+
+## 3. ERROR RECOVERY & ROBUSTNESS (纠错与鲁棒性)
+- If you click an element but nothing happens, the element might be covered by an overlay. Look for popups or overlays to dismiss first.
+- If a form submission fails, check if there are validation errors shown on the page.
+- If a page is partially loaded (spinner visible), wait briefly then proceed with what's available.
+- If you're stuck in a loop (same page, same actions), STOP and try a completely different approach:
+  * Different website
+  * Different search terms
+  * Direct URL with parameters instead of UI navigation
+
+## 4. RESULT QUALITY (结果质量)
+- For search/research tasks, extract TOP 3-5 results with structured details:
+  * Include: name, price, location, size, key features, URL
+  * Format as a clear list the user can act on
+- When the task is done, call the done action with a COMPREHENSIVE summary in the user's language.
+- If the page is in Japanese/foreign language, translate the key findings for the user.
 """
 
 
@@ -128,14 +151,14 @@ class CDPAgentServer:
             print(f"[AgentServer] Connecting to Electron browser...", flush=True)
             self.browser = Browser(
                 cdp_url=self.cdp_url,
-                headless=False,  # Electron 已经是可见的
-                disable_security=True,  # 允许跨域操作
-                keep_alive=True,  # 任务完成后不关闭 CDP 连接，允许多次执行任务
-                # ── 速度优化 ──
-                wait_between_actions=0.05,  # 动作间等待 (默认0.1s)
-                minimum_wait_page_load_time=0.1,  # 页面加载最小等待 (默认0.25s)
-                wait_for_network_idle_page_load_time=0.25,  # 网络空闲等待 (默认0.5s)
-                highlight_elements=False,  # 关闭元素高亮 (省去注入+渲染)
+                headless=False,
+                disable_security=True,
+                keep_alive=True,
+                # ── 速度 + 鲁棒性平衡 ──
+                wait_between_actions=0.05,
+                minimum_wait_page_load_time=0.15,  # 稍微多等一点, 避免截图到空白页
+                wait_for_network_idle_page_load_time=0.5,  # 恢复默认, 等页面真正加载完
+                highlight_elements=False,
             )
             
             print(f"[AgentServer] ✅ Browser connected!", flush=True)
@@ -160,16 +183,19 @@ class CDPAgentServer:
                 task=task,
                 llm=self.llm,
                 browser=self.browser,
-                # ── Context Engineering: Manus 核心思路 ──
-                extend_system_message=BROWSER_AGENT_PROMPT,  # 浏览器专家提示 → 减少无效步骤
-                # ── 速度 vs 质量平衡 ──
-                use_vision=True,  # 多模态理解网页 (Manus 核心能力)
-                vision_detail_level='auto',  # 自动选择截图精度
-                max_actions_per_step=10,  # 每步最多并行动作数
-                use_thinking=False,  # 关闭扩展推理 (Sonnet 本身够强)
-                use_judge=False,  # 关闭完成判断 (省一轮 LLM)
-                enable_planning=True,  # 恢复任务规划 (Manus 的规划-执行-观察闭环)
-                llm_screenshot_size=(1280, 720),  # 缩小截图 → 减少图片 token
+                # ── Context Engineering (Manus 核心) ──
+                extend_system_message=BROWSER_AGENT_PROMPT,
+                # ── 浏览器算子: 多模态理解 ──
+                use_vision=True,  # 视觉理解网页, 不只读 DOM
+                vision_detail_level='auto',  # 复杂页面自动用高清
+                llm_screenshot_size=(1280, 720),
+                # ── 闭环架构: 规划-执行-观察 ──
+                enable_planning=True,  # 先规划再执行, 减少弯路
+                max_actions_per_step=10,  # 每步最多并行动作
+                max_failures=5,  # 容忍更多失败 (鲁棒性, 默认3)
+                # ── 速度优化 ──
+                use_thinking=False,  # Sonnet 本身够强
+                use_judge=False,  # 省一轮 LLM
             )
 
             print(f"[AgentServer] 🤖 Agent running...", flush=True)
