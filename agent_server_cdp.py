@@ -7,6 +7,9 @@ import os
 import sys
 import json
 
+# 关闭 browser-use 的 PostHog 遥测（避免连不上时刷屏 backoff 日志）
+os.environ.setdefault("ANONYMIZED_TELEMETRY", "false")
+
 from dotenv import load_dotenv
 from browser_use import Agent, Browser
 from browser_use.llm.openai.chat import ChatOpenAI
@@ -36,7 +39,11 @@ _orig_get_all_page_targets = SessionManager.get_all_page_targets
 
 def _patched_get_all_page_targets(self):
     targets = _orig_get_all_page_targets(self)
-    return [t for t in targets if not getattr(t, 'url', '').startswith('file://')]
+    filtered = [t for t in targets if not getattr(t, 'url', '').startswith('file://')]
+    # 调试: 打印 CDP 发现的目标，帮助排查连接问题
+    print(f"[CDPPatch] All targets: {[(getattr(t,'target_type','?'), getattr(t,'url','?')) for t in targets]}", flush=True)
+    print(f"[CDPPatch] After filter: {[(getattr(t,'target_type','?'), getattr(t,'url','?')) for t in filtered]}", flush=True)
+    return filtered
 
 SessionManager.get_all_page_targets = _patched_get_all_page_targets
 
@@ -93,6 +100,7 @@ class CDPAgentServer:
                 cdp_url=self.cdp_url,
                 headless=False,  # Electron 已经是可见的
                 disable_security=True,  # 允许跨域操作
+                keep_alive=True,  # 任务完成后不关闭 CDP 连接，允许多次执行任务
             )
             
             print(f"[AgentServer] ✅ Browser connected!", flush=True)

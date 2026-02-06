@@ -1,109 +1,80 @@
-const { app, BrowserWindow, ipcMain, WebContentsView } = require('electron');
+const { app, BaseWindow, ipcMain, WebContentsView } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 
 let mainWindow = null;
-let pythonProcess = null;
+let panelView = null;
 let browserView = null;
+let pythonProcess = null;
 const REMOTE_DEBUG_PORT = 9222;
+const PANEL_WIDTH = 480;
 
 // 🚀 启动即合体: 在 app 启动时就开启 remote debugging
 app.commandLine.appendSwitch('remote-debugging-port', String(REMOTE_DEBUG_PORT));
 
 function createWindow() {
-  // Create main window (unified control panel + browser view)
-  mainWindow = new BrowserWindow({
+  // 使用 BaseWindow + 两个 WebContentsView，完全控制布局
+  mainWindow = new BaseWindow({
     width: 1400,
     height: 800,
     title: 'AI Browser Agent',
-    icon: path.join(__dirname, process.platform === 'darwin' ? 'logo.icns' : 'logo.png'),
+  });
+
+  // 左侧：控制面板
+  panelView = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      enableRemoteModule: false,
     },
   });
+  mainWindow.contentView.addChildView(panelView);
+  panelView.webContents.loadFile(path.join(__dirname, 'index.html'));
 
-  // Load control panel on the left side
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  // 右侧：Agent 浏览器
+  browserView = new WebContentsView({
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      devTools: true,
+    },
+  });
+  mainWindow.contentView.addChildView(browserView);
+  browserView.webContents.loadURL('about:blank');
 
-  // Create WebContentsView (embedded browser) on the right side
-  createBrowserView();
+  // 初始布局
+  layoutViews();
 
-  // 窗口 resize 时自动调整 browserView 大小
-  mainWindow.on('resize', resizeBrowserViewWithWindow);
+  // 窗口 resize 时自动调整
+  mainWindow.on('resize', layoutViews);
 
   mainWindow.on('closed', () => {
     killPython();
     mainWindow = null;
+    panelView = null;
     browserView = null;
+  });
+
+  console.log(`[Electron] WebContents debugging ready on port ${REMOTE_DEBUG_PORT}`);
+
+  // Forward browser navigation events
+  browserView.webContents.on('did-navigate', (_event, url) => {
+    console.log(`[Browser] Navigated to: ${url}`);
+    sendToUI('browser-nav', { url });
   });
 
   // 🎯 启动即合体: 窗口创建后立即启动 Python 后端
   startPythonInStandbyMode();
 }
 
-function createBrowserView() {
-  if (browserView) return;
-
-  const { width, height } = mainWindow.getBounds();
-  const panelWidth = 480;
-  const browserWidth = width - panelWidth;
-  const browserHeight = height;
-
-  browserView = new WebContentsView({
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-      enableRemoteModule: false,
-      devTools: true,
-    },
-  });
-
-  // Add the view to the window
-  mainWindow.contentView.addChildView(browserView);
-
-  // Position browser view to the right of control panel
-  browserView.setBounds({
-    x: panelWidth,
-    y: 0,
-    width: browserWidth,
-    height: browserHeight,
-  });
-
-  // Load blank page initially (Python will navigate via CDP)
-  browserView.webContents.loadURL('about:blank');
-
-  // Log WebContents ID for Python to connect
-  console.log(`[Electron] WebContents debugging ready on port ${REMOTE_DEBUG_PORT}`);
-  console.log(`[Electron] WebContents ID:`, browserView.webContents.id);
-
-  // Handle browser console messages
-  browserView.webContents.on('console-message', (level, message, line, sourceId) => {
-    console.log(`[Browser Console] ${message}`);
-  });
-
-  // Forward browser navigation events
-  browserView.webContents.on('did-navigate', (event, url) => {
-    console.log(`[Browser] Navigated to: ${url}`);
-    sendToUI('browser-nav', { url });
-  });
-}
-
-function resizeBrowserViewWithWindow() {
-  if (!browserView || !mainWindow) return;
+function layoutViews() {
+  if (!mainWindow || !panelView || !browserView) return;
 
   const { width, height } = mainWindow.getContentBounds();
-  const panelWidth = 480;
-  const browserWidth = Math.max(0, width - panelWidth);
+  const bw = Math.max(0, width - PANEL_WIDTH);
 
-  browserView.setBounds({
-    x: panelWidth,
-    y: 0,
-    width: browserWidth,
-    height: height,
-  });
+  panelView.setBounds({ x: 0, y: 0, width: PANEL_WIDTH, height });
+  browserView.setBounds({ x: PANEL_WIDTH, y: 0, width: bw, height });
 }
 
 // ---- Python Agent Process Management (统一版本) ----
@@ -215,8 +186,8 @@ function killPython() {
 
 function sendToUI(channel, data) {
   try {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(channel, data);
+    if (panelView && !panelView.webContents.isDestroyed()) {
+      panelView.webContents.send(channel, data);
     }
   } catch (e) {
     console.warn('[Main] sendToUI failed:', e.message);
